@@ -1,0 +1,144 @@
+﻿@page "/catalog"
+@rendermode InteractiveServer
+@inject TeaService TeaService
+@using ChineseTeaApp.Models
+@using ChineseTeaApp.Services
+
+<PageTitle>Каталог чая</PageTitle>
+
+<div class="catalog-page">
+    <h1 class="catalog-title">🍃 Каталог китайского чая</h1>
+
+    <div class="catalog-controls">
+        <input class="search-input" type="text" placeholder="Поиск по названию или происхождению..."
+               value="@searchQuery" @oninput="OnSearchChanged" />
+
+        <div class="category-filters">
+            <button class="filter-btn @(selectedCategoryId == null ? "active" : "")"
+                    @onclick="() => FilterByCategory(null)">Все</button>
+            @foreach (var cat in categories)
+            {
+                <button class="filter-btn @(selectedCategoryId == cat.CategoryId ? "active" : "")"
+                        @onclick="() => FilterByCategory(cat.CategoryId)">
+                    @cat.Name
+                </button>
+            }
+        </div>
+    </div>
+
+    @if (isLoading)
+    {
+        <p class="loading-text">Загрузка...</p>
+    }
+    else if (!teas.Any())
+    {
+        <p class="empty-text">Ничего не найдено.</p>
+    }
+    else
+    {
+        <div class="tea-grid">
+            @foreach (var tea in teas)
+            {
+                <div class="tea-card" @onclick="() => OpenModal(tea)">
+                    <div class="tea-card-img">
+                        @if (!string.IsNullOrEmpty(tea.ImageUrl))
+                        {
+                            <img src="@tea.ImageUrl" alt="@tea.Name" />
+                        }
+                        else
+                        {
+                            <div class="tea-card-img-placeholder">🍵</div>
+                        }
+                    </div>
+                    <div class="tea-card-body">
+                        <span class="tea-category-badge">@tea.Category.Name</span>
+                        <h3 class="tea-name">@tea.Name</h3>
+                        <p class="tea-origin">📍 @tea.Origin</p>
+                        <div class="tea-tags">
+                            @foreach (var tf in tea.TeaFlavorTags.Take(3))
+                            {
+                                <span class="tag">@tf.FlavorTag.Name</span>
+                            }
+                        </div>
+                        @if (tea.BrewingParameters != null)
+                        {
+                            <div class="tea-brewing">
+                                <span>🌡 @tea.BrewingParameters.Temperature</span>
+                                <span>⏱ @tea.BrewingParameters.BrewTime</span>
+                            </div>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@if (selectedTea != null)
+{
+    <div class="modal-overlay" @onclick="CloseModal">
+        <div class="modal-content" @onclick:stopPropagation="true">
+            <button class="modal-close" @onclick="CloseModal">✕</button>
+            <h2>@selectedTea.Name</h2>
+            <p class="modal-category">@selectedTea.Category.Name • @selectedTea.Origin</p>
+            <p class="modal-description">@selectedTea.Description</p>
+            @if (selectedTea.BrewingParameters != null)
+            {
+                <div class="modal-brewing">
+                    <h4>Параметры заваривания</h4>
+                    <p>🌡 Температура: @selectedTea.BrewingParameters.Temperature</p>
+                    <p>⏱ Время: @selectedTea.BrewingParameters.BrewTime</p>
+                    @if (selectedTea.BrewingParameters.Infusions.HasValue)
+                    {
+                        <p>♻ Проливов: @selectedTea.BrewingParameters.Infusions</p>
+                    }
+                </div>
+            }
+            <div class="modal-tags">
+                @foreach (var tf in selectedTea.TeaFlavorTags)
+                {
+                    <span class="tag">@tf.FlavorTag.Name</span>
+                }
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private List<Tea> teas = new();
+    private List<TeaCategory> categories = new();
+    private int? selectedCategoryId = null;
+    private string searchQuery = string.Empty;
+    private Tea? selectedTea = null;
+    private bool isLoading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        categories = await TeaService.GetCategoriesAsync();
+        teas = await TeaService.GetAllTeasAsync();
+        isLoading = false;
+    }
+
+    private async Task FilterByCategory(int? categoryId)
+    {
+        selectedCategoryId = categoryId;
+        searchQuery = string.Empty;
+        isLoading = true;
+        teas = categoryId == null
+            ? await TeaService.GetAllTeasAsync()
+            : await TeaService.GetTeasByCategoryAsync(categoryId.Value);
+        isLoading = false;
+    }
+
+    private async Task OnSearchChanged(ChangeEventArgs e)
+    {
+        searchQuery = e.Value?.ToString() ?? string.Empty;
+        if (searchQuery.Length >= 2)
+            teas = await TeaService.SearchTeasAsync(searchQuery);
+        else if (searchQuery.Length == 0)
+            teas = await TeaService.GetAllTeasAsync();
+    }
+
+    private void OpenModal(Tea tea) => selectedTea = tea;
+    private void CloseModal() => selectedTea = null;
+}

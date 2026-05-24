@@ -1,0 +1,849 @@
+﻿@page "/"
+@rendermode InteractiveServer
+@inject NavigationManager Nav
+@inject ChineseTeaApp.Services.TeaService TeaService
+@using ChineseTeaApp.Models
+@using ChineseTeaApp.Components.Shared
+
+<PageTitle>Китайский чай — Искусство китайского чая</PageTitle>
+
+<!-- HERO -->
+<section class="hero">
+    <div class="hero-bg">
+        <img src="https://images.unsplash.com/photo-1586753080433-3b98668a4085?w=1400&q=80" alt="Чайные плантации" />
+        <div class="hero-bg-overlay"></div>
+    </div>
+    <div class="hero-content">
+        <div class="hero-icon">
+            <img src="https://images.unsplash.com/photo-1760074057726-e94ee8ff1eb4?w=200&q=80" alt="Чай" />
+        </div>
+        <h1 class="hero-title">Искусство китайского чая</h1>
+        <p class="hero-subtitle">
+            Откройте для себя древние традиции китайской чайной культуры.
+            Изучите сотни сортов, освойте аутентичные церемонии заваривания и
+            найдите свою идеальную чашку с рекомендациями на основе ИИ.
+        </p>
+        <div class="hero-btns">
+            <button class="btn-primary" @onclick="ScrollToCatalog">
+                Изучить коллекцию чая ↓
+            </button>
+            <button class="btn-secondary" @onclick='() => Nav.NavigateTo("/ceremonies")'>
+                Чайные церемонии
+            </button>
+        </div>
+    </div>
+    <div class="hero-scroll-hint">↓</div>
+</section>
+
+<!-- ФАКТ ДНЯ -->
+<div class="section section-alt">
+    <div class="section-inner" style="max-width:860px">
+        <div class="fact-card">
+            <div class="fact-card-header">
+                <div class="fact-card-icon">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5a9b52" stroke-width="2">
+                        <circle cx="12" cy="12" r="10" />
+                        <line x1="12" y1="8" x2="12" y2="12" />
+                        <line x1="12" y1="16" x2="12.01" y2="16" />
+                    </svg>
+                </div>
+                <div style="display:flex;align-items:center;gap:.6rem;flex-wrap:wrap">
+                    <span class="fact-card-title">@currentFactTitle</span>
+                    <span class="fact-card-badge">@currentFactCategory</span>
+                </div>
+            </div>
+            <p class="fact-card-text">@currentFact</p>
+            <div class="fact-card-date">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+                    <line x1="16" y1="2" x2="16" y2="6" />
+                    <line x1="8" y1="2" x2="8" y2="6" />
+                    <line x1="3" y1="10" x2="21" y2="10" />
+                </svg>
+                @DateTime.Now.ToString("d MMMM yyyy г.", new System.Globalization.CultureInfo("ru-RU"))
+            </div>
+            <div class="fact-card-footer">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2">
+                    <circle cx="12" cy="12" r="10" />
+                    <line x1="12" y1="8" x2="12" y2="12" />
+                    <line x1="12" y1="16" x2="12.01" y2="16" />
+                </svg>
+                Факт меняется каждый день • Всего @totalFacts интересных фактов о китайском чае
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- КАТАЛОГ ЧАЯ -->
+<div class="section" id="catalog-section">
+    <div class="section-inner">
+        <div style="text-align:center;margin-bottom:2.5rem">
+            <h2 style="font-size:2.2rem;font-weight:600;color:var(--foreground);margin-bottom:.5rem">
+                Изучайте китайские чаи
+            </h2>
+            <p style="color:var(--muted-fg);max-width:560px;margin:0 auto">
+                Просмотрите нашу коллекцию аутентичных китайских чаев. Нажмите на любую карточку, чтобы узнать больше.
+            </p>
+        </div>
+
+        <div style="text-align:center;margin-bottom:2rem">
+            <button style="padding:.85rem 2rem;background:#a8d5a1;color:#2d3c2e;border:none;border-radius:12px;font-size:1rem;cursor:pointer;font-family:inherit;" @onclick="TestClick">
+                Подобрать чай по предпочтениям
+            </button>
+        </div>
+        <!-- ПОИСК -->
+        <div style="max-width:680px;margin:0 auto 1.5rem">
+            <div class="search-wrap">
+                <span class="search-icon">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="11" cy="11" r="8" />
+                        <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                    </svg>
+                </span>
+                <input value="@searchQuery" @oninput="OnSearchChanged"
+                       placeholder="Поиск чая по названию, происхождению..." />
+            </div>
+        </div>
+
+        <!-- ФИЛЬТРЫ -->
+        <div class="filter-wrap" style="justify-content:center;margin-bottom:2.5rem">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--muted-fg)" stroke-width="2"
+                 style="margin-right:.3rem;flex-shrink:0">
+                <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
+            </svg>
+            <button class="chip @(selectedCategoryId == null ? "active" : "")"
+                    @onclick="() => FilterByCategory(null)">
+                Все
+            </button>
+            @foreach (var cat in categories)
+            {
+                <button class="chip @(selectedCategoryId == cat.CategoryId ? "active" : "")"
+                        @onclick="() => FilterByCategory(cat.CategoryId)">
+                    @cat.Name
+                </button>
+            }
+        </div>
+
+        @if (isLoadingTeas)
+        {
+            <div class="loading">Загрузка...</div>
+        }
+        else if (!teas.Any())
+        {
+            <div class="empty"><p>Ничего не найдено</p></div>
+        }
+        else
+        {
+            <div class="tea-grid">
+                @foreach (var tea in teas)
+                {
+                    <div class="tea-card" @onclick="() => OpenModal(tea)">
+                        <div class="tea-card-img">
+                            @if (!string.IsNullOrEmpty(tea.ImageUrl))
+                            {
+                                <img src="@tea.ImageUrl" alt="@tea.Name" loading="lazy" />
+                            }
+                            else
+                            {
+                                <div class="tea-card-img-placeholder">
+                                    <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#a8d5a1" stroke-width="1.2">
+                                        <path d="M17 8h1a4 4 0 1 1 0 8h-1" />
+                                        <path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z" />
+                                    </svg>
+                                </div>
+                            }
+                            <div class="tea-card-img-overlay"></div>
+                            <span class="tea-badge">@tea.Category.Name</span>
+                        </div>
+                        <div class="tea-card-body">
+                            <div class="tea-name">@tea.Name</div>
+                            <div class="tea-origin">
+                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+                                    <circle cx="12" cy="10" r="3" />
+                                </svg>
+                                @tea.Origin
+                            </div>
+                            @if (!string.IsNullOrEmpty(tea.Description))
+                            {
+                                <div class="tea-desc">@tea.Description</div>
+                            }
+                            <div class="tea-tags">
+                                @foreach (var tf in tea.TeaFlavorTags.Take(4))
+                                {
+                                    <span class="tag">@tf.FlavorTag.Name</span>
+                                }
+                            </div>
+                            @if (tea.BrewingParameters != null)
+                            {
+                                <div class="tea-brew">
+                                    <span>
+                                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                            <path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z" />
+                                        </svg>
+                                        @tea.BrewingParameters.Temperature
+                                    </span>
+                                    <span>
+                                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                            <circle cx="12" cy="12" r="10" />
+                                            <polyline points="12 6 12 12 16 14" />
+                                        </svg>
+                                        @tea.BrewingParameters.BrewTime
+                                    </span>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+</div>
+
+<!-- РУКОВОДСТВО ПО ЦЕРЕМОНИИ -->
+<div class="section section-alt">
+    <div class="section-inner">
+        <div style="text-align:center;margin-bottom:3rem">
+            <div style="width:48px;height:48px;margin:0 auto 1rem;background:var(--muted);border-radius:12px;display:flex;align-items:center;justify-content:center">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#5a9b52" stroke-width="1.5">
+                    <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10z" />
+                    <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" />
+                </svg>
+            </div>
+            <h2 style="font-size:2.2rem;font-weight:600;color:var(--foreground);margin-bottom:.5rem">
+                Руководство по чайной церемонии
+            </h2>
+            <p style="color:var(--muted-fg);max-width:560px;margin:0 auto">
+                Изучите традиционные методы и лучшие практики приготовления аутентичного китайского чая.
+            </p>
+        </div>
+
+        <div class="ceremonies-grid-2">
+            @foreach (var c in ceremonies)
+            {
+                <div class="ceremony-card-2">
+                    <div class="ceremony-card-2-icon">@((MarkupString)c.IconSvg)</div>
+                    <h3 class="ceremony-card-2-title">@c.Title</h3>
+                    <p class="ceremony-card-2-desc">@c.Description</p>
+                    <ol class="ceremony-steps-2">
+                        @foreach (var step in c.Steps)
+                        {
+                            <li>@step</li>
+                        }
+                    </ol>
+                </div>
+            }
+        </div>
+
+        <div class="tips-section">
+            <h3 class="tips-title">Основные советы для идеального чая</h3>
+            <div class="tips-grid">
+                <div class="tip-item">
+                    <div class="tip-name">Качественная вода</div>
+                    <div class="tip-text">Используйте фильтрованную или родниковую воду. Избегайте дистиллированной или жёсткой воды, которая может повлиять на вкус.</div>
+                </div>
+                <div class="tip-item">
+                    <div class="tip-name">Выбор посуды</div>
+                    <div class="tip-text">Глиняные чайники улучшают вкус со временем. Стекло позволяет наблюдать за раскрытием листьев. Фарфор нейтрален и универсален.</div>
+                </div>
+                <div class="tip-item">
+                    <div class="tip-name">Хранение</div>
+                    <div class="tip-text">Храните чай в герметичных контейнерах вдали от света, влаги и сильных запахов в прохладном, сухом месте.</div>
+                </div>
+                <div class="tip-item">
+                    <div class="tip-name">Осознанность</div>
+                    <div class="tip-text">Чайная церемония — это о присутствии и понимании. Наблюдайте за цветом, ароматом и вкусом с каждой заваркой.</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ТАЙМЕР -->
+<div class="section">
+    <div class="section-inner" style="max-width:900px">
+        <div class="timer-card">
+            <div class="timer-card-header">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#5a9b52" stroke-width="2">
+                    <circle cx="12" cy="12" r="10" />
+                    <polyline points="12 6 12 12 16 14" />
+                </svg>
+                <div>
+                    <div class="timer-card-title">Таймер заваривания</div>
+                    <div class="timer-card-sub">Используйте таймер для точного контроля времени заваривания</div>
+                </div>
+            </div>
+            <div class="timer-presets">
+                @foreach (var t in timerOptions)
+                {
+                    <div class="timer-preset @(selectedTimer?.Name == t.Name ? "active" : "")"
+                         @onclick="() => SelectTimer(t)">
+                        <div class="timer-preset-name">@t.Name</div>
+                        <div class="timer-preset-time">@(t.Seconds / 60) мин</div>
+                    </div>
+                }
+            </div>
+            @if (selectedTimer != null)
+            {
+                <div class="timer-display">
+                    <div class="timer-time">@FormatTime(remaining)</div>
+                    <div class="timer-label">
+                        @(isRunning ? $"Заваривается: {selectedTimer.Name}" : selectedTimer.Name)
+                    </div>
+                    <div class="timer-btns">
+                        @if (!isRunning)
+                        {
+                            <button class="btn-primary" @onclick="StartTimer">▶ Старт</button>
+                        }
+                        else
+                        {
+                            <button class="btn-secondary" @onclick="StopTimer">⏸ Пауза</button>
+                        }
+                        <button class="btn-secondary" @onclick="ResetTimer">↺ Сброс</button>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+<!-- ДНЕВНИК -->
+<div class="section section-alt">
+    <div class="section-inner" style="max-width:900px">
+        <div class="journal-header">
+            <div class="journal-header-left">
+                <div class="journal-icon">
+                    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#5a9b52" stroke-width="2">
+                        <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
+                        <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
+                    </svg>
+                </div>
+                <div>
+                    <h2 class="section-title" style="margin-bottom:.2rem">Дневник чаепития</h2>
+                    <p class="section-sub">Записывайте свои впечатления от чая</p>
+                </div>
+            </div>
+            <button class="btn-primary" @onclick='() => Nav.NavigateTo("/journal")'>
+                + Добавить запись
+            </button>
+        </div>
+
+        @if (recentEntries.Any())
+        {
+            <div class="journal-entries">
+                @foreach (var entry in recentEntries)
+                {
+                    <div class="journal-entry-2">
+                        <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:.6rem">
+                            <div>
+                                <div style="font-weight:500;font-size:1rem;color:var(--foreground)">@entry.TeaName</div>
+                                <div style="font-size:.8rem;color:var(--muted-fg);display:flex;align-items:center;gap:.5rem;margin-top:.25rem">
+                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <rect x="3" y="4" width="18" height="18" rx="2" />
+                                        <line x1="16" y1="2" x2="16" y2="6" />
+                                        <line x1="8" y1="2" x2="8" y2="6" />
+                                        <line x1="3" y1="10" x2="21" y2="10" />
+                                    </svg>
+                                    @entry.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy")
+                                    <span>
+                                        @for (int i = 1; i <= 5; i++)
+                                        {
+                                            <span style="color:@(i <= entry.Rating ? "#f59e0b" : "#e5e7eb")">★</span>
+                                        }
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                        @if (entry.Temperature.HasValue || !string.IsNullOrEmpty(entry.BrewTime) || entry.Infusions.HasValue)
+                        {
+                            <div class="journal-entry-2-meta">
+                                @if (entry.Temperature.HasValue)
+                                {
+                                    <div class="journal-entry-2-meta-item">
+                                        <div class="journal-entry-2-meta-label">Температура</div>
+                                        <div class="journal-entry-2-meta-value">@entry.Temperature°C</div>
+                                    </div>
+                                }
+                                @if (!string.IsNullOrEmpty(entry.BrewTime))
+                                {
+                                    <div class="journal-entry-2-meta-item">
+                                        <div class="journal-entry-2-meta-label">Время</div>
+                                        <div class="journal-entry-2-meta-value">@entry.BrewTime</div>
+                                    </div>
+                                }
+                                @if (entry.Infusions.HasValue)
+                                {
+                                    <div class="journal-entry-2-meta-item">
+                                        <div class="journal-entry-2-meta-label">Заварок</div>
+                                        <div class="journal-entry-2-meta-value">@entry.Infusions</div>
+                                    </div>
+                                }
+                            </div>
+                        }
+                        @if (!string.IsNullOrEmpty(entry.Notes))
+                        {
+                            <div style="margin-top:.75rem;font-size:.88rem;color:var(--foreground);line-height:1.6;padding:.75rem 1rem;background:var(--secondary);border-radius:8px">
+                                @entry.Notes
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+            <div style="text-align:center;margin-top:1.5rem">
+                <button class="btn-secondary" @onclick='() => Nav.NavigateTo("/journal")'>
+                    Все записи →
+                </button>
+            </div>
+        }
+        else
+        {
+            <div class="empty">
+                <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#a8d5a1" stroke-width="1.2" style="margin-bottom:.75rem">
+                    <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
+                    <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
+                </svg>
+                <p style="color:var(--muted-fg)">
+                    Пока нет записей.
+                    <a href="/journal" style="color:var(--tea-green-dark);text-decoration:none;font-weight:500">Добавьте первую!</a>
+                </p>
+            </div>
+        }
+    </div>
+</div>
+
+<!-- МОДАЛЬНОЕ ОКНО ЧАЯ -->
+@if (selectedTea != null)
+{
+    <div class="modal-overlay" @onclick="CloseModal">
+        <div class="modal" @onclick:stopPropagation="true">
+            <button class="modal-close" @onclick="CloseModal">✕</button>
+            <div class="modal-img">
+                @if (!string.IsNullOrEmpty(selectedTea.ImageUrl))
+                {
+                    <img src="@selectedTea.ImageUrl" alt="@selectedTea.Name" />
+                }
+                else
+                {
+                    <div class="modal-img-placeholder">
+                        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#a8d5a1" stroke-width="1.2">
+                            <path d="M17 8h1a4 4 0 1 1 0 8h-1" />
+                            <path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z" />
+                        </svg>
+                    </div>
+                }
+            </div>
+            <div class="modal-body">
+                <div class="modal-category">@selectedTea.Category.Name</div>
+                <div class="modal-title">@selectedTea.Name</div>
+                <div class="modal-origin">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+                        <circle cx="12" cy="10" r="3" />
+                    </svg>
+                    @selectedTea.Origin
+                </div>
+                <p class="modal-desc">@selectedTea.Description</p>
+                @if (selectedTea.BrewingParameters != null)
+                {
+                    <div class="modal-section">
+                        <h4>Параметры заваривания</h4>
+                        <div class="modal-brew-grid">
+                            <div class="modal-brew-item">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z" />
+                                </svg>
+                                @selectedTea.BrewingParameters.Temperature
+                            </div>
+                            <div class="modal-brew-item">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <circle cx="12" cy="12" r="10" />
+                                    <polyline points="12 6 12 12 16 14" />
+                                </svg>
+                                @selectedTea.BrewingParameters.BrewTime
+                            </div>
+                            @if (selectedTea.BrewingParameters.Infusions.HasValue)
+                            {
+                                <div class="modal-brew-item">
+                                    ♻ @selectedTea.BrewingParameters.Infusions проливов
+                                </div>
+                            }
+                        </div>
+                    </div>
+                }
+                <div class="modal-tags">
+                    @foreach (var tf in selectedTea.TeaFlavorTags)
+                    {
+                        <span class="tag">@tf.FlavorTag.Name</span>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- МОДАЛКА ПОДБОРА ЧАЯ — вне любых условий! -->
+@if (showPicker)
+{
+    <div class="picker-overlay" @onclick="ClosePicker">
+        <div class="picker-modal" @onclick:stopPropagation="true">
+            <div class="picker-header">
+                <div class="picker-header-left">
+                    <div class="picker-icon">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5a9b52" stroke-width="2">
+                            <path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3z" />
+                        </svg>
+                    </div>
+                    <div>
+                        <div class="picker-title">Подбор чая</div>
+                        <div class="picker-step-label">@(pickerStep <= 4 ? $"Шаг {pickerStep} из 4" : "Результаты")</div>
+                    </div>
+                </div>
+                <button class="modal-close" style="position:static" @onclick="ClosePicker">✕</button>
+            </div>
+
+            <div class="picker-progress">
+                <div class="picker-progress-bar" style="width:@(Math.Min(pickerStep, 4) * 25)%"></div>
+            </div>
+
+            @if (pickerStep == 1)
+            {
+                <div class="picker-body">
+                    <h3 class="picker-question">Какие вкусы вы предпочитаете?</h3>
+                    <p class="picker-hint">Выберите один или несколько вариантов</p>
+                    <div class="picker-grid-3">
+                        @foreach (var f in pickerFlavors)
+                        {
+                            <div class="picker-option @(pickerSelectedFlavors.Contains(f.Key) ? "selected" : "")"
+                                 @onclick="() => PickerToggleFlavor(f.Key)">
+                                <span class="picker-option-icon">@f.Value.Item1</span>
+                                <span class="picker-option-label">@f.Value.Item2</span>
+                            </div>
+                        }
+                    </div>
+                </div>
+            }
+            else if (pickerStep == 2)
+            {
+                <div class="picker-body">
+                    <h3 class="picker-question">Уровень кофеина</h3>
+                    <p class="picker-hint">Какой уровень кофеина вы предпочитаете?</p>
+                    <div class="picker-list">
+                        <div class="picker-list-item @(pickerCaffeine == "low" ? "selected" : "")" @onclick='() => pickerCaffeine = "low"'>
+                            <div class="picker-list-title">Низкий</div>
+                            <div class="picker-list-sub">Белый чай</div>
+                        </div>
+                        <div class="picker-list-item @(pickerCaffeine == "medium" ? "selected" : "")" @onclick='() => pickerCaffeine = "medium"'>
+                            <div class="picker-list-title">Средний</div>
+                            <div class="picker-list-sub">Зеленый, Улун</div>
+                        </div>
+                        <div class="picker-list-item @(pickerCaffeine == "high" ? "selected" : "")" @onclick='() => pickerCaffeine = "high"'>
+                            <div class="picker-list-title">Высокий</div>
+                            <div class="picker-list-sub">Пуэр</div>
+                        </div>
+                    </div>
+                </div>
+            }
+            else if (pickerStep == 3)
+            {
+                <div class="picker-body">
+                    <h3 class="picker-question">Когда вы обычно пьёте чай?</h3>
+                    <p class="picker-hint">Выберите предпочтительное время</p>
+                    <div class="picker-grid-3">
+                        <div class="picker-option @(pickerTime == "morning" ? "selected" : "")" @onclick='() => pickerTime = "morning"'>
+                            <span class="picker-option-icon">🌅</span>
+                            <span class="picker-option-label">Утро</span>
+                        </div>
+                        <div class="picker-option @(pickerTime == "day" ? "selected" : "")" @onclick='() => pickerTime = "day"'>
+                            <span class="picker-option-icon">☀️</span>
+                            <span class="picker-option-label">День</span>
+                        </div>
+                        <div class="picker-option @(pickerTime == "evening" ? "selected" : "")" @onclick='() => pickerTime = "evening"'>
+                            <span class="picker-option-icon">🌙</span>
+                            <span class="picker-option-label">Вечер</span>
+                        </div>
+                    </div>
+                </div>
+            }
+            else if (pickerStep == 4)
+            {
+                <div class="picker-body">
+                    <h3 class="picker-question">Для чего вы пьёте чай?</h3>
+                    <p class="picker-hint">Выберите одну или несколько целей</p>
+                    <div class="picker-grid-3">
+                        @foreach (var g in pickerGoals)
+                        {
+                            <div class="picker-option @(pickerSelectedGoals.Contains(g.Key) ? "selected" : "")"
+                                 @onclick="() => PickerToggleGoal(g.Key)">
+                                <span class="picker-option-icon">@g.Value.Item1</span>
+                                <span class="picker-option-label">@g.Value.Item2</span>
+                            </div>
+                        }
+                    </div>
+                </div>
+            }
+            else if (pickerStep == 5)
+            {
+                <div class="picker-body">
+                    <h3 class="picker-question">Ваши рекомендации</h3>
+                    <p class="picker-hint">На основе ваших предпочтений мы подобрали:</p>
+                    @if (pickerLoading)
+                    {
+                        <div class="loading">Подбираем чай...</div>
+                    }
+                    else if (!pickerResults.Any())
+                    {
+                        <div class="empty"><p>Попробуйте изменить критерии</p></div>
+                    }
+                    else
+                    {
+                        <div class="picker-results">
+                            @foreach (var tea in pickerResults)
+                            {
+                                <div class="picker-result-card" @onclick="() => PickerSelectTea(tea)">
+                                    <div class="picker-result-img">
+                                        @if (!string.IsNullOrEmpty(tea.ImageUrl))
+                                        {
+                                            <img src="@tea.ImageUrl" alt="@tea.Name" />
+                                        }
+                                        else
+                                        {
+                                            <div class="picker-result-img-placeholder">🍵</div>
+                                        }
+                                    </div>
+                                    <div class="picker-result-body">
+                                        <div class="picker-result-category">@tea.Category.Name</div>
+                                        <div class="picker-result-name">@tea.Name</div>
+                                        <div class="picker-result-origin">📍 @tea.Origin</div>
+                                        <div class="tea-tags" style="margin-top:.5rem">
+                                            @foreach (var tf in tea.TeaFlavorTags.Take(3))
+                                            {
+                                                <span class="tag">@tf.FlavorTag.Name</span>
+                                            }
+                                        </div>
+                                        <div style="margin-top:.6rem;font-size:.78rem;color:var(--tea-green-dark);font-weight:500">
+                                            Нажмите чтобы узнать подробнее →
+                                        </div>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+
+            <div class="picker-footer">
+                @if (pickerStep > 1 && pickerStep <= 4)
+                {
+                    <button class="btn-secondary" @onclick="() => pickerStep--">Назад</button>
+                }
+                else
+                {
+
+                    <div></div>
+                }
+
+                @if (pickerStep < 4)
+                {
+                    <button class="btn-primary" style="flex:1" @onclick="() => pickerStep++">Далее</button>
+                }
+                else if (pickerStep == 4)
+                {
+                    <button class="btn-primary" style="flex:1" @onclick="PickerGetResults">Получить рекомендации</button>
+                }
+                else
+                {
+                    <button class="btn-secondary" @onclick="PickerReset">Начать заново</button>
+                }
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private List<Tea> teas = new();
+    private List<TeaCategory> categories = new();
+    private int? selectedCategoryId;
+    private string searchQuery = "";
+    private Tea? selectedTea;
+    private bool isLoadingTeas = true;
+
+    private string currentFactTitle = "Факт дня о чае";
+    private string currentFact = "";
+    private string currentFactCategory = "Традиции";
+    private int totalFacts = 0;
+
+    private List<DiaryEntry> recentEntries = new();
+
+    private record TimerOption(string Name, int Seconds);
+    private List<TimerOption> timerOptions = new()
+    {
+        new("Зеленый чай", 120),
+        new("Белый чай", 240),
+        new("Улун", 180),
+        new("Пуэр", 180),
+    };
+    private TimerOption? selectedTimer;
+    private int remaining;
+    private bool isRunning;
+    private System.Threading.Timer? _timer;
+
+    private record Ceremony(string IconSvg, string Title, string Description, List<string> Steps);
+    private List<Ceremony> ceremonies = new()
+    {
+        new(@"<svg width=""22"" height=""22"" viewBox=""0 0 24 24"" fill=""none"" stroke=""#5a9b52"" stroke-width=""1.8""><path d=""M17 8h1a4 4 0 1 1 0 8h-1""/><path d=""M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z""/><line x1=""6"" y1=""2"" x2=""6"" y2=""4""/><line x1=""10"" y1=""2"" x2=""10"" y2=""4""/><line x1=""14"" y1=""2"" x2=""14"" y2=""4""/></svg>",
+            "Церемония Гунфу Ча",
+            "Традиционная китайская чайная церемония, фокусирующаяся на искусном приготовлении чая с использованием небольших чайников и чашек.",
+            new() { "Согрейте чайную посуду горячей водой", "Поместите чайные листья в чайник (примерно на 1/3)",
+                "Залейте горячей водой и сразу слейте (промывка)", "Залейте воду снова и настаивайте 30–60 секунд",
+                "Разлейте чай по чашкам круговыми движениями", "Насладитесь ароматом перед дегустацией",
+                "Повторите заварки, слегка увеличивая время с каждым разом" }),
+        new(@"<svg width=""22"" height=""22"" viewBox=""0 0 24 24"" fill=""none"" stroke=""#5a9b52"" stroke-width=""1.8""><path d=""M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z""/></svg>",
+            "Температура воды",
+            "Правильная температура воды имеет решающее значение для раскрытия лучших вкусов различных видов чая.",
+            new() { "Белый чай: 70–75°C", "Зеленый чай: 75–85°C", "Улун: 85–95°C",
+                "Черный/темный чай: 95–100°C", "Пуэр: 95–100°C",
+                "Совет: вскипятите воду и дайте ей остыть до нужной температуры" }),
+        new(@"<svg width=""22"" height=""22"" viewBox=""0 0 24 24"" fill=""none"" stroke=""#5a9b52"" stroke-width=""1.8""><path d=""M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z""/></svg>",
+            "Соотношение чая и воды",
+            "Правильное соотношение обеспечивает сбалансированный вкус и оптимальное наслаждение вашим чаем.",
+            new() { "Стиль Гунфу: 5–7г на 100мл (концентрированный)", "Западный стиль: 2–3г на 200мл (легче)",
+                "Корректируйте по личным вкусовым предпочтениям", "Используйте больше чая для более крепкого вкуса",
+                "Качественные чаи можно заваривать многократно", "Первая заварка часто самая лёгкая" }),
+        new(@"<svg width=""22"" height=""22"" viewBox=""0 0 24 24"" fill=""none"" stroke=""#5a9b52"" stroke-width=""1.8""><circle cx=""12"" cy=""12"" r=""10""/><polyline points=""12 6 12 12 16 14""/></svg>",
+            "Время заваривания",
+            "Правильное время заваривания раскрывает лучшие характеристики каждого вида чая.",
+            new() { "Первая заварка: 30–60 секунд", "Вторая заварка: 45–75 секунд",
+                "Третья заварка: 60–90 секунд", "Продолжайте увеличивать на 15–30 секунд",
+                "Высококачественные чаи: возможно 6–8 заварок", "Остановитесь, когда вкус станет слишком слабым" }),
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        var fact = await TeaService.GetFactOfDayAsync();
+        if (fact != null) { currentFactTitle = fact.Title; currentFact = fact.Text; }
+        else currentFact = "Чай — второй по популярности напиток в мире после воды.";
+
+        teas = await TeaService.GetAllTeasAsync();
+        categories = await TeaService.GetCategoriesAsync();
+        var entries = await TeaService.GetDiaryEntriesAsync();
+        recentEntries = entries.Take(3).ToList();
+        totalFacts = await TeaService.GetTotalFactsCountAsync();
+        isLoadingTeas = false;
+    }
+
+    private async Task FilterByCategory(int? categoryId)
+    {
+        selectedCategoryId = categoryId;
+        searchQuery = "";
+        isLoadingTeas = true;
+        teas = categoryId == null
+            ? await TeaService.GetAllTeasAsync()
+            : await TeaService.GetTeasByCategoryAsync(categoryId.Value);
+        isLoadingTeas = false;
+    }
+
+    private async Task OnSearchChanged(ChangeEventArgs e)
+    {
+        searchQuery = e.Value?.ToString() ?? "";
+        if (searchQuery.Length >= 2)
+            teas = await TeaService.SearchTeasAsync(searchQuery);
+        else if (searchQuery.Length == 0)
+            teas = await TeaService.GetAllTeasAsync();
+    }
+
+    private void OpenModal(Tea tea) => selectedTea = tea;
+    private void CloseModal() => selectedTea = null;
+    private void ScrollToCatalog() => Nav.NavigateTo("/#catalog-section");
+
+    private void SelectTimer(TimerOption t) { StopTimer(); selectedTimer = t; remaining = t.Seconds; }
+    private void StartTimer()
+    {
+        isRunning = true;
+        _timer = new System.Threading.Timer(_ =>
+        {
+            if (remaining > 0) { remaining--; InvokeAsync(StateHasChanged); }
+            else { isRunning = false; _timer?.Dispose(); InvokeAsync(StateHasChanged); }
+        }, null, 1000, 1000);
+    }
+    private void StopTimer() { isRunning = false; _timer?.Dispose(); _timer = null; }
+    private void ResetTimer() { StopTimer(); remaining = selectedTimer?.Seconds ?? 0; }
+    private static string FormatTime(int s) => $"{s / 60:D2}:{s % 60:D2}";
+
+    // PICKER
+    private bool showPicker = false;
+    private int pickerStep = 1;
+    private HashSet<string> pickerSelectedFlavors = new();
+    private string pickerCaffeine = "";
+    private string pickerTime = "";
+    private HashSet<string> pickerSelectedGoals = new();
+    private List<Tea> pickerResults = new();
+    private bool pickerLoading = false;
+
+    private Dictionary<string, (string, string)> pickerFlavors = new()
+{
+    { "sweet",  ("🍯", "Сладкий") },
+    { "floral", ("🌸", "Цветочный") },
+    { "earthy", ("🌿", "Землистый") },
+    { "fruity", ("🍑", "Фруктовый") },
+    { "nutty",  ("🌰", "Ореховый") },
+    { "herbal", ("🍃", "Травяной") },
+};
+
+    private Dictionary<string, (string, string)> pickerGoals = new()
+{
+    { "energy",  ("⚡", "Энергия") },
+    { "relax",   ("🧘", "Расслабление") },
+    { "digest",  ("🍽", "Пищеварение") },
+    { "focus",   ("🎯", "Концентрация") },
+    { "health",  ("❤️", "Здоровье") },
+};
+
+    private void PickerToggleFlavor(string key)
+    {
+        if (pickerSelectedFlavors.Contains(key)) pickerSelectedFlavors.Remove(key);
+        else pickerSelectedFlavors.Add(key);
+    }
+
+    private void PickerToggleGoal(string key)
+    {
+        if (pickerSelectedGoals.Contains(key)) pickerSelectedGoals.Remove(key);
+        else pickerSelectedGoals.Add(key);
+    }
+
+    private async Task PickerGetResults()
+    {
+        pickerStep = 5;
+        pickerLoading = true;
+        pickerResults = await TeaService.GetTeaRecommendationsAsync(
+            pickerSelectedFlavors.ToList(), pickerCaffeine, pickerTime, pickerSelectedGoals.ToList());
+        pickerLoading = false;
+    }
+
+    private void PickerSelectTea(Tea tea)
+    {
+        selectedTea = tea;
+        ClosePicker();
+    }
+
+    private void ClosePicker()
+    {
+        showPicker = false;
+        PickerReset();
+    }
+
+    private void PickerReset()
+    {
+        pickerStep = 1;
+        pickerSelectedFlavors.Clear();
+        pickerCaffeine = "";
+        pickerTime = "";
+        pickerSelectedGoals.Clear();
+        pickerResults.Clear();
+    }
+    private void TestClick()
+    {
+        showPicker = true;
+        Console.WriteLine("CLICKED! showPicker = " + showPicker);
+    }
+
+}

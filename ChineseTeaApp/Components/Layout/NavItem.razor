@@ -1,0 +1,26 @@
+﻿@inject NavigationManager Nav
+
+<button class="nav-btn @(IsActive ? "active" : "")" @onclick="Navigate">
+    @ChildContent
+    <span>@Label</span>
+</button>
+
+@code {
+    [Parameter] public string Href { get; set; } = "/";
+    [Parameter] public string Label { get; set; } = "";
+    [Parameter] public bool ExactMatch { get; set; } = false;
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private bool IsActive
+    {
+        get
+        {
+            var current = Nav.ToBaseRelativePath(Nav.Uri);
+            if (ExactMatch)
+                return current == "" || current == Href.TrimStart('/');
+            return current.StartsWith(Href.TrimStart('/'));
+        }
+    }
+
+    private void Navigate() => Nav.NavigateTo(Href);
+}

@@ -1,0 +1,325 @@
+﻿@using ChineseTeaApp.Models
+@using ChineseTeaApp.Services
+@rendermode InteractiveServer
+@inject TeaService TeaService
+
+@if (IsVisible)
+{
+    <div class="picker-overlay" @onclick="Close">
+        <div class="picker-modal" @onclick:stopPropagation="true">
+
+            <!-- HEADER -->
+            <div class="picker-header">
+                <div class="picker-header-left">
+                    <div class="picker-icon">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5a9b52" stroke-width="2">
+                            <path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3z" />
+                        </svg>
+                    </div>
+                    <div>
+                        <div class="picker-title">Подбор чая</div>
+                        <div class="picker-step-label">
+                            @if (currentStep <= 4)
+                            {
+                                <span>Шаг @currentStep из 4</span>
+                            }
+                            else
+                            {
+                                <span>Результаты</span>
+                            }
+                        </div>
+                    </div>
+                </div>
+                <button class="modal-close" style="position:static" @onclick="Close">✕</button>
+            </div>
+
+            <!-- ПРОГРЕСС -->
+            <div class="picker-progress">
+                <div class="picker-progress-bar" style="width:@(Math.Min(currentStep, 4) * 25)%"></div>
+            </div>
+
+            <!-- ШАГ 1 — ВКУСЫ -->
+            @if (currentStep == 1)
+            {
+                <div class="picker-body">
+                    <h3 class="picker-question">Какие вкусы вы предпочитаете?</h3>
+                    <p class="picker-hint">Выберите один или несколько вариантов</p>
+                    <div class="picker-grid-3">
+                        @foreach (var f in flavors)
+                        {
+                            <div class="picker-option @(selectedFlavors.Contains(f.Key) ? "selected" : "")"
+                                 @onclick="() => ToggleFlavor(f.Key)">
+                                <span class="picker-option-icon">@f.Value.Icon</span>
+                                <span class="picker-option-label">@f.Value.Label</span>
+                            </div>
+                        }
+                    </div>
+                </div>
+            }
+
+            <!-- ШАГ 2 — КОФЕИН -->
+            @if (currentStep == 2)
+            {
+                <div class="picker-body">
+                    <h3 class="picker-question">Уровень кофеина</h3>
+                    <p class="picker-hint">Какой уровень кофеина вы предпочитаете?</p>
+                    <div class="picker-list">
+                        <div class="picker-list-item @(selectedCaffeine == "low" ? "selected" : "")"
+                             @onclick='() => selectedCaffeine = "low"'>
+                            <div class="picker-list-title">Низкий</div>
+                            <div class="picker-list-sub">Белый чай</div>
+                        </div>
+                        <div class="picker-list-item @(selectedCaffeine == "medium" ? "selected" : "")"
+                             @onclick='() => selectedCaffeine = "medium"'>
+                            <div class="picker-list-title">Средний</div>
+                            <div class="picker-list-sub">Зеленый, Улун</div>
+                        </div>
+                        <div class="picker-list-item @(selectedCaffeine == "high" ? "selected" : "")"
+                             @onclick='() => selectedCaffeine = "high"'>
+                            <div class="picker-list-title">Высокий</div>
+                            <div class="picker-list-sub">Пуэр</div>
+                        </div>
+                    </div>
+                </div>
+            }
+
+            <!-- ШАГ 3 — ВРЕМЯ -->
+            @if (currentStep == 3)
+            {
+                <div class="picker-body">
+                    <h3 class="picker-question">Когда вы обычно пьёте чай?</h3>
+                    <p class="picker-hint">Выберите предпочтительное время</p>
+                    <div class="picker-grid-3">
+                        <div class="picker-option @(selectedTime == "morning" ? "selected" : "")"
+                             @onclick='() => selectedTime = "morning"'>
+                            <span class="picker-option-icon">🌅</span>
+                            <span class="picker-option-label">Утро</span>
+                        </div>
+                        <div class="picker-option @(selectedTime == "day" ? "selected" : "")"
+                             @onclick='() => selectedTime = "day"'>
+                            <span class="picker-option-icon">☀️</span>
+                            <span class="picker-option-label">День</span>
+                        </div>
+                        <div class="picker-option @(selectedTime == "evening" ? "selected" : "")"
+                             @onclick='() => selectedTime = "evening"'>
+                            <span class="picker-option-icon">🌙</span>
+                            <span class="picker-option-label">Вечер</span>
+                        </div>
+                    </div>
+                </div>
+            }
+
+            <!-- ШАГ 4 — ЦЕЛИ -->
+            @if (currentStep == 4)
+            {
+                <div class="picker-body">
+                    <h3 class="picker-question">Для чего вы пьёте чай?</h3>
+                    <p class="picker-hint">Выберите одну или несколько целей</p>
+                    <div class="picker-grid-3">
+                        @foreach (var g in goals)
+                        {
+                            <div class="picker-option @(selectedGoals.Contains(g.Key) ? "selected" : "")"
+                                 @onclick="() => ToggleGoal(g.Key)">
+                                <span class="picker-option-icon">@g.Value.Icon</span>
+                                <span class="picker-option-label">@g.Value.Label</span>
+                            </div>
+                        }
+                    </div>
+                </div>
+            }
+
+            <!-- ШАГ 5 — РЕЗУЛЬТАТЫ -->
+            @if (currentStep == 5)
+            {
+                <div class="picker-body">
+                    <h3 class="picker-question">Ваши рекомендации</h3>
+                    <p class="picker-hint">На основе ваших предпочтений мы подобрали:</p>
+
+                    @if (isLoadingResults)
+                    {
+                        <div class="loading">Подбираем чай...</div>
+                    }
+                    else if (!results.Any())
+                    {
+                        <div class="empty"><p>Попробуйте изменить критерии</p></div>
+                    }
+                    else
+                    {
+                        <div class="picker-results">
+                            @foreach (var tea in results)
+                            {
+                                <div class="picker-result-card" @onclick="() => SelectTea(tea)">
+                                    <div class="picker-result-img">
+                                        @if (!string.IsNullOrEmpty(tea.ImageUrl))
+                                        {
+                                            <img src="@tea.ImageUrl" alt="@tea.Name" />
+                                        }
+                                        else
+                                        {
+                                            <div class="picker-result-img-placeholder">
+                                                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#a8d5a1" stroke-width="1.2">
+                                                    <path d="M17 8h1a4 4 0 1 1 0 8h-1" />
+                                                    <path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z" />
+                                                </svg>
+                                            </div>
+                                        }
+                                    </div>
+                                    <div class="picker-result-body">
+                                        <div class="picker-result-category">@tea.Category.Name</div>
+                                        <div class="picker-result-name">@tea.Name</div>
+                                        <div class="picker-result-origin">
+                                            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                                <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+                                                <circle cx="12" cy="10" r="3" />
+                                            </svg>
+                                            @tea.Origin
+                                        </div>
+                                        <div class="tea-tags" style="margin-top:.5rem">
+                                            @foreach (var tf in tea.TeaFlavorTags.Take(3))
+                                            {
+                                                <span class="tag">@tf.FlavorTag.Name</span>
+                                            }
+                                        </div>
+                                        @if (tea.BrewingParameters != null)
+                                        {
+                                            <div class="tea-brew" style="margin-top:.5rem">
+                                                <span>
+                                                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                                        <path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z" />
+                                                    </svg>
+                                                    @tea.BrewingParameters.Temperature
+                                                </span>
+                                                <span>
+                                                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                                        <circle cx="12" cy="12" r="10" />
+                                                        <polyline points="12 6 12 12 16 14" />
+                                                    </svg>
+                                                    @tea.BrewingParameters.BrewTime
+                                                </span>
+                                            </div>
+                                        }
+                                        <div style="margin-top:.75rem">
+                                            <span style="font-size:.78rem;color:var(--tea-green-dark);font-weight:500">
+                                                Нажмите чтобы узнать подробнее →
+                                            </span>
+                                        </div>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+
+            <!-- КНОПКИ -->
+            <div class="picker-footer">
+                @if (currentStep > 1 && currentStep <= 4)
+                {
+                    <button class="btn-secondary" @onclick="PrevStep">Назад</button>
+                }
+                else
+                {
+                    <div></div>
+                }
+
+                @if (currentStep < 4)
+                {
+                    <button class="btn-primary" style="flex:1" @onclick="NextStep">Далее</button>
+                }
+                else if (currentStep == 4)
+                {
+                    <button class="btn-primary" style="flex:1" @onclick="GetResults">
+                        Получить рекомендации
+                    </button>
+                }
+                else
+                {
+                    <button class="btn-secondary" @onclick="Reset">Начать заново</button>
+                }
+            </div>
+
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool IsVisible { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback<Tea> OnTeaSelected { get; set; }
+
+    private int currentStep = 1;
+    private HashSet<string> selectedFlavors = new();
+    private string selectedCaffeine = "";
+    private string selectedTime = "";
+    private HashSet<string> selectedGoals = new();
+    private List<Tea> results = new();
+    private bool isLoadingResults = false;
+
+    private record FlavorOption(string Icon, string Label);
+    private record GoalOption(string Icon, string Label);
+
+    private Dictionary<string, FlavorOption> flavors = new()
+    {
+        { "sweet",  new("🍯", "Сладкий") },
+        { "floral", new("🌸", "Цветочный") },
+        { "earthy", new("🌿", "Землистый") },
+        { "fruity", new("🍑", "Фруктовый") },
+        { "nutty",  new("🌰", "Ореховый") },
+        { "herbal", new("🍃", "Травяной") },
+    };
+
+    private Dictionary<string, GoalOption> goals = new()
+    {
+        { "energy",  new("⚡", "Энергия") },
+        { "relax",   new("🧘", "Расслабление") },
+        { "digest",  new("🍽", "Пищеварение") },
+        { "focus",   new("🎯", "Концентрация") },
+        { "health",  new("❤️", "Здоровье") },
+    };
+
+    private void ToggleFlavor(string key)
+    {
+        if (selectedFlavors.Contains(key)) selectedFlavors.Remove(key);
+        else selectedFlavors.Add(key);
+    }
+
+    private void ToggleGoal(string key)
+    {
+        if (selectedGoals.Contains(key)) selectedGoals.Remove(key);
+        else selectedGoals.Add(key);
+    }
+
+    private void NextStep() { if (currentStep < 4) currentStep++; }
+    private void PrevStep() { if (currentStep > 1) currentStep--; }
+
+    private async Task GetResults()
+    {
+        currentStep = 5;
+        isLoadingResults = true;
+        results = await TeaService.GetTeaRecommendationsAsync(
+            selectedFlavors.ToList(), selectedCaffeine, selectedTime, selectedGoals.ToList());
+        isLoadingResults = false;
+    }
+
+    private async Task SelectTea(Tea tea)
+    {
+        await OnTeaSelected.InvokeAsync(tea);
+        await OnClose.InvokeAsync();
+    }
+
+    private void Reset()
+    {
+        currentStep = 1;
+        selectedFlavors.Clear();
+        selectedCaffeine = "";
+        selectedTime = "";
+        selectedGoals.Clear();
+        results.Clear();
+    }
+
+    private async Task Close()
+    {
+        Reset();
+        await OnClose.InvokeAsync();
+    }
+}

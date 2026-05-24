@@ -1,0 +1,61 @@
+﻿@using System.Collections.Generic
+
+<div class="custom-select @(isOpen ? "open" : "")" @ref="dropdownRef">
+    <div class="custom-select-trigger @(string.IsNullOrEmpty(SelectedValue) ? "placeholder" : "")"
+         @onclick="Toggle">
+        <span>@(GetLabel())</span>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+             class="custom-select-arrow">
+            <polyline points="6 9 12 15 18 9" />
+        </svg>
+    </div>
+    @if (isOpen)
+    {
+        <div class="custom-select-dropdown">
+            @foreach (var opt in Options)
+            {
+                <div class="custom-select-option @(opt.Value == SelectedValue ? "selected" : "")"
+                     @onclick="() => Select(opt.Value)">
+                    @if (opt.Value == SelectedValue)
+                    {
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="margin-right:.4rem;flex-shrink:0">
+                            <polyline points="20 6 9 17 4 12" />
+                        </svg>
+                    }
+                    else
+                    {
+                        <span style="width:18px;display:inline-block;flex-shrink:0"></span>
+                    }
+                    @opt.Label
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public string SelectedValue { get; set; } = "";
+    [Parameter] public EventCallback<string> SelectedValueChanged { get; set; }
+    [Parameter] public List<SelectOption> Options { get; set; } = new();
+    [Parameter] public string Placeholder { get; set; } = "— выберите —";
+
+    private bool isOpen = false;
+    private ElementReference dropdownRef;
+
+    public record SelectOption(string Value, string Label);
+
+    private string GetLabel()
+    {
+        if (string.IsNullOrEmpty(SelectedValue)) return Placeholder;
+        return Options.FirstOrDefault(o => o.Value == SelectedValue)?.Label ?? Placeholder;
+    }
+
+    private void Toggle() => isOpen = !isOpen;
+
+    private async Task Select(string value)
+    {
+        SelectedValue = value;
+        await SelectedValueChanged.InvokeAsync(value);
+        isOpen = false;
+    }
+}

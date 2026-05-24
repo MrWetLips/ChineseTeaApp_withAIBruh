@@ -1,0 +1,262 @@
+﻿@page "/journal"
+@rendermode InteractiveServer
+@using ChineseTeaApp.Models
+@using ChineseTeaApp.Services
+@using ChineseTeaApp.Components.Shared
+@inject TeaService TeaService
+@inject NavigationManager Nav
+
+<PageTitle>Дневник чаепития</PageTitle>
+
+<section class="section">
+    <div class="section-inner">
+        <div class="journal-header">
+            <div class="journal-header-left">
+                <div class="journal-icon">
+                    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#5a9b52" stroke-width="2">
+                        <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
+                        <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
+                    </svg>
+                </div>
+                <div>
+                    <h2 class="section-title" style="margin-bottom:.2rem">Дневник чаепития</h2>
+                    <p class="section-sub">Записывайте свои впечатления от чая</p>
+                </div>
+            </div>
+            <div style="display:flex;gap:.75rem;align-items:center">
+                <button class="btn-secondary" @onclick='() => Nav.NavigateTo("/")'
+                        style="display:flex;align-items:center;gap:.4rem;font-size:.88rem">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="19" y1="12" x2="5" y2="12" />
+                        <polyline points="12 19 5 12 12 5" />
+                    </svg>
+                    Главная
+                </button>
+                <button class="btn-primary" @onclick="() => showForm = true">
+                    + Добавить запись
+                </button>
+            </div>
+        </div>
+
+        @if (showForm)
+        {
+            <div class="add-form">
+                <h3 style="margin-bottom:1.2rem;font-weight:500">Новая запись</h3>
+                <div class="form-grid">
+                    <div class="form-field form-full">
+                        <label>Название чая *</label>
+                        <input @bind="newEntry.TeaName" placeholder="Например: Лунцзин" maxlength="150" />
+                    </div>
+                    <div class="form-field">
+                        <label>Оценка (1–5) *</label>
+                        <SelectDropdown Options="ratingOptions"
+                                        @bind-SelectedValue="ratingStr"
+                                        Placeholder="— выберите —" />
+                    </div>
+                    <div class="form-field">
+                        <label>Температура (°C)</label>
+                        <SelectDropdown Options="tempOptions"
+                                        @bind-SelectedValue="tempStr"
+                                        Placeholder="— выберите —" />
+                    </div>
+                    <div class="form-field">
+                        <label>Время заваривания</label>
+                        <SelectDropdown Options="brewTimeOptions"
+                                        @bind-SelectedValue="brewTimeStr"
+                                        Placeholder="— выберите —" />
+                    </div>
+                    <div class="form-field">
+                        <label>Количество проливов</label>
+                        <SelectDropdown Options="infusionsOptions"
+                                        @bind-SelectedValue="infusionsStr"
+                                        Placeholder="— выберите —" />
+                    </div>
+                    <div class="form-field form-full">
+                        <label>Заметки о вкусе и аромате</label>
+                        <textarea @bind="newEntry.Notes"
+                                  placeholder="Опишите вкус, аромат, общее впечатление..."
+                                  maxlength="1000"></textarea>
+                    </div>
+                </div>
+                @if (!string.IsNullOrEmpty(formError))
+                {
+                    <div style="color:#e11d48;font-size:.85rem;margin-bottom:.75rem">@formError</div>
+                }
+                <div class="form-actions">
+                    <button class="btn-secondary" @onclick="CancelForm">Отмена</button>
+                    <button class="btn-primary" @onclick="SaveEntry">Сохранить</button>
+                </div>
+            </div>
+        }
+
+        @if (isLoading)
+        {
+            <div class="loading">Загрузка...</div>
+        }
+        else if (!entries.Any())
+        {
+            <div class="empty">
+                <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#a8d5a1" stroke-width="1.5" style="margin-bottom:.75rem">
+                    <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
+                    <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
+                </svg>
+                <p>Пока нет записей. Добавьте первую!</p>
+            </div>
+        }
+        else
+        {
+            <div class="journal-entries">
+                @foreach (var entry in entries)
+                {
+                    <div class="journal-entry">
+                        <div class="journal-entry-header">
+                            <div>
+                                <h3 style="font-size:1.1rem;font-weight:500;margin-bottom:.2rem">@entry.TeaName</h3>
+                                <div style="font-size:.83rem;color:var(--muted-fg)">
+                                    @entry.CreatedAt.ToLocalTime().ToString("dd MMMM yyyy", new System.Globalization.CultureInfo("ru-RU"))
+                                </div>
+                            </div>
+                            <div class="stars">
+                                @for (int i = 1; i <= 5; i++)
+                                {
+                                    <span style="color:@(i <= entry.Rating ? "#f59e0b" : "#e5e7eb")">★</span>
+                                }
+                            </div>
+                        </div>
+                        <div class="journal-meta">
+                            @if (entry.Temperature.HasValue)
+                            {
+                                <span>@entry.Temperature°C</span>
+                            }
+                            @if (!string.IsNullOrEmpty(entry.BrewTime))
+                            {
+                                <span>@entry.BrewTime</span>
+                            }
+                            @if (entry.Infusions.HasValue)
+                            {
+                                <span>@entry.Infusions проливов</span>
+                            }
+                        </div>
+                        @if (!string.IsNullOrEmpty(entry.Notes))
+                        {
+                            <div class="journal-notes">@entry.Notes</div>
+                        }
+                        <div style="margin-top:.75rem;display:flex;justify-content:flex-end">
+                            <button class="btn-icon" @onclick="() => DeleteEntry(entry.EntryId)" title="Удалить">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <polyline points="3 6 5 6 21 6" />
+                                    <path d="M19 6l-1 14H6L5 6" />
+                                    <path d="M10 11v6" />
+                                    <path d="M14 11v6" />
+                                    <path d="M9 6V4h6v2" />
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+</section>
+
+@code {
+    private List<DiaryEntry> entries = new();
+    private bool isLoading = true;
+    private bool showForm = false;
+    private DiaryEntry newEntry = new();
+    private string formError = "";
+    private string ratingStr = "";
+    private string tempStr = "";
+    private string brewTimeStr = "";
+    private string infusionsStr = "";
+
+    private List<SelectDropdown.SelectOption> ratingOptions = new()
+    {
+        new("1", "★ 1 — Плохо"),
+        new("2", "★★ 2 — Неплохо"),
+        new("3", "★★★ 3 — Хорошо"),
+        new("4", "★★★★ 4 — Очень хорошо"),
+        new("5", "★★★★★ 5 — Отлично"),
+    };
+
+    private List<SelectDropdown.SelectOption> tempOptions = new()
+    {
+        new("70", "70°C"), new("75", "75°C"), new("80", "80°C"),
+        new("85", "85°C"), new("90", "90°C"), new("95", "95°C"), new("100", "100°C"),
+    };
+
+    private List<SelectDropdown.SelectOption> brewTimeOptions = new()
+    {
+        new("30 секунд", "30 секунд"), new("1 минута", "1 минута"),
+        new("2 минуты", "2 минуты"), new("3 минуты", "3 минуты"),
+        new("4 минуты", "4 минуты"), new("5 минут", "5 минут"),
+    };
+
+    private List<SelectDropdown.SelectOption> infusionsOptions =
+        Enumerable.Range(1, 10)
+            .Select(i => new SelectDropdown.SelectOption(i.ToString(), i.ToString()))
+            .ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadEntries();
+    }
+
+    private async Task LoadEntries()
+    {
+        isLoading = true;
+        entries = await TeaService.GetDiaryEntriesAsync();
+        isLoading = false;
+    }
+
+    private async Task SaveEntry()
+    {
+        formError = "";
+        if (string.IsNullOrWhiteSpace(newEntry.TeaName))
+        {
+            formError = "Введите название чая";
+            return;
+        }
+        if (string.IsNullOrEmpty(ratingStr))
+        {
+            formError = "Выберите оценку";
+            return;
+        }
+        try
+        {
+            newEntry.Rating = int.Parse(ratingStr);
+            newEntry.Temperature = string.IsNullOrEmpty(tempStr) ? null : int.Parse(tempStr);
+            newEntry.BrewTime = string.IsNullOrEmpty(brewTimeStr) ? null : brewTimeStr;
+            newEntry.Infusions = string.IsNullOrEmpty(infusionsStr) ? null : int.Parse(infusionsStr);
+            await TeaService.AddDiaryEntryAsync(newEntry);
+            newEntry = new();
+            ratingStr = "";
+            tempStr = "";
+            brewTimeStr = "";
+            infusionsStr = "";
+            showForm = false;
+            await LoadEntries();
+        }
+        catch (Exception ex)
+        {
+            formError = $"Ошибка: {ex.Message}";
+        }
+    }
+
+    private async Task DeleteEntry(int id)
+    {
+        await TeaService.DeleteDiaryEntryAsync(id);
+        await LoadEntries();
+    }
+
+    private void CancelForm()
+    {
+        newEntry = new();
+        ratingStr = "";
+        tempStr = "";
+        brewTimeStr = "";
+        infusionsStr = "";
+        formError = "";
+        showForm = false;
+    }
+}
